@@ -1,5 +1,6 @@
 .env
 .venv/
+.venv-new/
 agent.log
 .copilot-home/
 __pycache__/

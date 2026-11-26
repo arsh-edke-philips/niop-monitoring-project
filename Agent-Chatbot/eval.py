@@ -102,7 +102,8 @@ async def main(only: set[str]) -> int:
 
     print_summary(results)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    out = RESULTS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{settings.copilot_model}.json"
+    safe_model = settings.llm_model.replace("/", "_").replace(":", "_")
+    out = RESULTS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{safe_model}.json"
     out.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Saved {out}")
     return 0 if all(r["tool_ok"] and r["answer_ok"] for r in results) else 1

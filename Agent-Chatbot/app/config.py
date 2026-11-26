@@ -9,13 +9,17 @@ class Settings(BaseSettings):
 
     dotnet_base_url: str = "https://localhost:5111"
     agent_api_key: SecretStr
-    copilot_model: str
-    github_token: SecretStr | None = None
-    copilot_home: str = ".copilot-home"
     http_timeout_seconds: float = 20.0
     log_file: str = "agent.log"
     chat_api_key: SecretStr | None = None
     max_open_sessions: int = 50
+
+    llm_model: str
+    llm_api_key: SecretStr | None = None
+    llm_api_base: str | None = None
+    llm_api_version: str | None = None
+    llm_temperature: float | None = None
+    llm_timeout_seconds: float = 60.0
 
 
 @lru_cache

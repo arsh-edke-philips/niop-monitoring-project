@@ -22,6 +22,8 @@ Dashboard browser --> ASP.NET Core MVC --> SQL Server
 
 The dashboard uses C# services and Dapper queries to build Razor view models. The agent integration adds `Agent\catalogue.json` and SQL query files defining available entities, columns, relationships, filters, and masking rules.
 
+Dashboard lineage lists load on demand: select **Load** or enter a search, then use **Previous** and **Next** to browse 25 records at a time. Searches run against the full list, not just the current page; selecting a record opens its lineage details.
+
 At startup, .NET validates the catalog against the database. Python then loads its public metadata to build the assistant's instructions and three tools: `query_entity`, `find_by_identifier`, and `count_entity`. The model selects tools; .NET validates their inputs and executes parameterized queries. Record lookups require filters and return at most 25 rows; larger results are flagged as truncated. Configured sensitive fields are masked in agent responses.
 
 The dashboard proxies chat to Python and relays streamed text and result tables using Server-Sent Events (SSE). Conversation IDs are kept in the dashboard's server-side session.
