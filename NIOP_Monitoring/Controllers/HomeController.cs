@@ -46,23 +46,39 @@ namespace NIOP_Monitoring.Controllers
             _enrollmentLineageService = enrollmentLineageService;
         }
 
-        public IActionResult Index(CancellationToken ct)
+        public async Task<IActionResult> Index()
         {
             var model = new OperationsDashboardViewModel
             {
-                Summary = _orderSummaryService.GetOrderSummary().Result,
-                Orders = _orderService.GetOrderService().Result,
-                DeviceCounts = _distributionCenterDeviceService.GetDeviceCountAsync().Result,
-                LocationDeviceCounts = _distributionCenterDeviceService.GetLocationDeviceCountPerCenterAsync().Result,
-                Devices = _deviceService.GetDeviceMetrics().Result,
-                DevicesList = _deviceLineageService.GetDeviceLineage().Result,
-                OrdersList = _orderLineageService.GetOrderLineagePath().Result,
-                EnrollmentsList = _enrollmentLineageService.GetEnrollmentLineage(ct).Result,
-                ReportsList = _reportLineageService.GetReportLineage().Result,
-                PreBuiltKitPaths = _preBuiltKitService.GetPreBuiltKitsLineage().Result,
-                TransferPaths = _transferLineageService.GetTransferLineage().Result
+                Summary = await _orderSummaryService.GetOrderSummary(),
+                Orders = await _orderService.GetOrderService(),
+                DeviceCounts = await _distributionCenterDeviceService.GetDeviceCountAsync(),
+                LocationDeviceCounts = await _distributionCenterDeviceService.GetLocationDeviceCountPerCenterAsync(),
+                Devices = await _deviceService.GetDeviceMetrics()
             };
             return View(model);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Lineage(string? kind, CancellationToken ct, string? search = null, int page = 1, bool exact = false)
+        {
+            if (!ModelState.IsValid || string.IsNullOrEmpty(kind) || search is { Length: > 100 } ||
+                page < 1 || (exact && string.IsNullOrWhiteSpace(search)))
+            {
+                return BadRequest();
+            }
+
+            var request = new LineagePageRequest(search?.Trim() ?? "", ((long)page - 1) * LineagePageRequest.PageSize, exact);
+            return kind switch
+            {
+                "device" => Json(await _deviceLineageService.GetDeviceLineage(request, ct)),
+                "order" => Json(await _orderLineageService.GetOrderLineagePath(request, ct)),
+                "enrollment" => Json(await _enrollmentLineageService.GetEnrollmentLineage(request, ct)),
+                "report" => Json(await _reportLineageService.GetReportLineage(request, ct)),
+                "prebuilt_kit" => Json(await _preBuiltKitService.GetPreBuiltKitsLineage(request, ct)),
+                "transfer" => Json(await _transferLineageService.GetTransferLineage(request, ct)),
+                _ => BadRequest()
+            };
         }
 
         public IActionResult Privacy()

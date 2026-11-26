@@ -13,7 +13,7 @@ namespace NIOP_Monitoring.Services
             _connection = connection;
         }
 
-        public async Task<List<DeviceLineagePathViewModel>> GetDeviceLineage()
+        public async Task<LineagePage<DeviceLineagePathViewModel>> GetDeviceLineage(LineagePageRequest page, CancellationToken ct)
         {
             const string query = @" select d.SerialNumber as Device, d.PartNumber as Part, od.BundleId as Bundle, od.OrderId as [Order], l.Name as Location,
                                       c.Name as Center, dt.Name as DeviceType, dc.Name as DeviceCategory, dcfg.Name as deviceConfig, f.Name as Facility,
@@ -31,10 +31,14 @@ namespace NIOP_Monitoring.Services
                                       left join Facility f
                                       on f.Id = d.FacilityId
                                       left join OrderDetail od
-                                      on d.Id = od.DeviceId";
+                                      on d.Id = od.DeviceId
+                                      where (@Exact = 1 and d.SerialNumber COLLATE Latin1_General_100_CI_AS = @Search)
+                                         or (@Exact = 0 and (@Search = '' or CHARINDEX(@Search, CONCAT(d.SerialNumber, ' ', dt.Name, ', ', d.PartNumber) COLLATE Latin1_General_100_CI_AS) > 0))
+                                      order by d.SerialNumber, d.Id, od.Id
+                                      offset @Offset rows fetch next @FetchSize rows only";
 
-            var result = await _connection.QueryAsync<DeviceLineagePathViewModel>(query);
-            return result.ToList();
+            var result = await _connection.QueryAsync<DeviceLineagePathViewModel>(new CommandDefinition(query, page, cancellationToken: ct));
+            return LineagePage<DeviceLineagePathViewModel>.From(result);
         }
     }
 }

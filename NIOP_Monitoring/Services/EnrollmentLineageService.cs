@@ -13,9 +13,21 @@ namespace NIOP_Monitoring.Services
             _connection = connection;
         }
 
-        public async Task<List<EnrollmentPathViewModel>> GetEnrollmentLineage(CancellationToken ct)
+        public async Task<LineagePage<EnrollmentPathViewModel>> GetEnrollmentLineage(LineagePageRequest page, CancellationToken ct)
         {
-            const string query = @"SELECT
+            const string query = @"WITH page AS (
+                                SELECT DISTINCT e.Number
+                                FROM Enrollment e
+                                INNER JOIN EnrollmentStatus es ON es.Id = e.StatusId
+                                INNER JOIN DeviceType dt ON dt.Id = e.DeviceTypeId
+                                INNER JOIN Facility f ON f.Id = e.FacilityId
+                                INNER JOIN BillingMethod bm ON bm.Id = e.BillingMethodId
+                                WHERE (@Exact = 1 AND CONVERT(nvarchar(30), e.Number) = @Search)
+                                   OR (@Exact = 0 AND (@Search = '' OR CHARINDEX(@Search, CONCAT(e.Number, ' ', es.Name, N' · ', f.Name) COLLATE Latin1_General_100_CI_AS) > 0))
+                                ORDER BY e.Number
+                                OFFSET @Offset ROWS FETCH NEXT @FetchSize ROWS ONLY
+                                )
+                                SELECT
                                   e.Number AS EnrollmentNumber,
                                   es.Name AS EnrollmentStatus,
                                   dt.Name AS DeviceType,
@@ -30,6 +42,7 @@ namespace NIOP_Monitoring.Services
                                   r.Number AS ReportNumber,
                                   rt.Name AS ReportType
                                 FROM Enrollment e
+                                INNER JOIN page p ON p.Number = e.Number
                                 INNER JOIN EnrollmentStatus es ON es.Id = e.StatusId
                                 INNER JOIN DeviceType dt ON dt.Id = e.DeviceTypeId
                                 INNER JOIN Facility f on f.Id = e.FacilityId
@@ -43,7 +56,7 @@ namespace NIOP_Monitoring.Services
                                 ORDER BY e.Number";
 
             var rows = await _connection.QueryAsync<EnrollmentPathViewModel, AttachmentViewModel, ReportPathViewModel, EnrollmentPathViewModel>(
-                    new CommandDefinition(query, cancellationToken: ct),
+                    new CommandDefinition(query, page, cancellationToken: ct),
                     (enrollment, attachment, report) =>
                     {
                         enrollment.Report = report;
@@ -66,7 +79,7 @@ namespace NIOP_Monitoring.Services
                 })
                 .ToList();
 
-            return result;
+            return LineagePage<EnrollmentPathViewModel>.From(result);
         }
     }
 }

@@ -123,85 +123,32 @@
             <span>Search or click a record to view lineage</span>
         </div>
 
+        @{
+            var lineageLists = new[]
+            {
+                (Kind: "device", Title: "Devices", List: "device-list"),
+                (Kind: "order", Title: "Orders", List: "order-list"),
+                (Kind: "enrollment", Title: "Enrollment", List: "enrollment-list"),
+                (Kind: "report", Title: "Report", List: "report-list"),
+                (Kind: "prebuilt_kit", Title: "PreBuiltKit", List: "pbk-list"),
+                (Kind: "transfer", Title: "Transfer", List: "transfer-list")
+            };
+        }
         <div class="drilldown-grid">
-            <div class="lineage-column">
-                <h3>Devices</h3>
-                <input type="text" class="search-input lineage-search" data-target="device-list" placeholder="Search devices...">
-                <div class="record-list scrollable-list" id="device-list">
-                    @foreach (var device in Model.DevicesList)
-                    {
-                        <button type="button" class="record-row device-record" data-bs-toggle="modal" data-bs-target="#deviceTreeModal" data-device-data="@(System.Text.Json.JsonSerializer.Serialize(device, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))">
-                            <span>@device.Device</span>
-                            <small>@device.DeviceType, @device.Part</small>
-                        </button>
-                    }
+            @foreach (var list in lineageLists)
+            {
+                <div class="lineage-column" data-kind="@list.Kind" data-url="@Url.Action("Lineage", "Home")">
+                    <h3>@list.Title</h3>
+                    <input type="search" class="search-input lineage-search" maxlength="100" aria-label="Search @list.Title" placeholder="Search @list.Title...">
+                    <div class="lineage-controls">
+                        <button type="button" class="lineage-load">Load</button>
+                        <button type="button" class="lineage-previous" disabled>Previous</button>
+                        <button type="button" class="lineage-next" disabled>Next</button>
+                    </div>
+                    <p class="lineage-status" aria-live="polite">Search or select Load to view records.</p>
+                    <div class="record-list scrollable-list" id="@list.List"></div>
                 </div>
-            </div>
-            <div class="lineage-column">
-                <h3>Orders</h3>
-                <input type="text" class="search-input lineage-search" data-target="order-list" placeholder="Search orders...">
-                <div class="record-list scrollable-list" id="order-list">
-                    @foreach (var order in Model.OrdersList)
-                    {
-                        <button type="button" class="record-row order-record" data-bs-toggle="modal" data-bs-target="#orderTreeModal" data-order-data="@(System.Text.Json.JsonSerializer.Serialize(order, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))">
-                            <span>@order.OrderNumber</span>
-                            <small>@order.OrderType · @order.OrderStatus</small>
-                        </button>
-                    }
-                </div>
-            </div>
-            <div class="lineage-column">
-                <h3>Enrollment</h3>
-                <input type="text" class="search-input lineage-search" data-target="enrollment-list" placeholder="Search enrollments...">
-                <div class="record-list scrollable-list" id="enrollment-list">
-                    @foreach (var enrollment in Model.EnrollmentsList)
-                    {
-                        <button type="button" class="record-row enrollment-record" data-bs-toggle="modal" data-bs-target="#enrollmentTreeModal" data-enrollment-data="@(System.Text.Json.JsonSerializer.Serialize(enrollment, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))">
-                            <span>@enrollment.EnrollmentNumber</span>
-                            <small>@enrollment.EnrollmentStatus · @enrollment.Facility</small>
-                        </button>
-                    }
-                </div>
-            </div>
-            <div class="lineage-column">
-                <h3>Report</h3>
-                <input type="text" class="search-input lineage-search" data-target="report-list" placeholder="Search reports...">
-                <div class="record-list scrollable-list" id="report-list">
-                    @foreach (var report in Model.ReportsList)
-                    {
-                        <button type="button" class="record-row report-record" data-bs-toggle="modal" data-bs-target="#reportTreeModal" data-report-data="@(System.Text.Json.JsonSerializer.Serialize(report, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))">
-                            <span>@report.ReportNumber</span>
-                            <small>@report.ReportType · @report.ReportStatus</small>
-                        </button>
-                    }   
-                </div>
-            </div>
-            <div class="lineage-column">
-                <h3>PreBuiltKit</h3>
-                <input type="text" class="search-input lineage-search" data-target="pbk-list" placeholder="Search prebuiltkits...">
-                <div class="record-list scrollable-list" id="pbk-list">
-                    @foreach (var pbk in Model.PreBuiltKitPaths)
-                    {
-                        <button type="button" class="record-row pbk-record" data-bs-toggle="modal" data-bs-target="#pbkTreeModal" data-pbk-data="@(System.Text.Json.JsonSerializer.Serialize(pbk, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))">
-                            <span>@pbk.PBKSerialNumber</span>
-                            <small>@pbk.Center · @pbk.PBKStatus</small>
-                        </button>
-                    }
-                </div>
-            </div>
-            <div class="lineage-column">
-                <h3>Transfer</h3>
-                <input type="text" class="search-input lineage-search" data-target="transfer-list" placeholder="Search transfers...">
-                <div class="record-list scrollable-list" id="transfer-list">
-                    @foreach (var transfer in Model.TransferPaths)
-                    {
-                        <button type="button" class="record-row transfer-record" data-bs-toggle="modal" data-bs-target="#transferTreeModal" data-transfer-data="@(System.Text.Json.JsonSerializer.Serialize(transfer, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))">
-                            <span>Transfer #@transfer.TransferNumber</span>
-                            <small>@transfer.FromCenter → @transfer.ToCenter . @transfer.TransferStatus</small>
-                        </button>
-                    }
-                </div>
-            </div>
+            }
         </div>
     </section>
 

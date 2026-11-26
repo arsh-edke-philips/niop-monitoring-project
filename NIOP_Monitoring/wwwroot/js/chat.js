@@ -139,23 +139,9 @@
         return wrap;
     }
 
-        function findLineageRow(entity, value) {
-        const list = document.getElementById(LINEAGE[entity].list);
-        if (!list) return null;
-        const wanted = String(value).trim().toLowerCase();
-        for (const row of list.querySelectorAll(".record-row")) {
-            const label = (row.querySelector("span")?.textContent ?? "")
-                .trim().toLowerCase().replace(/^transfer #/, "");
-            if (label === wanted) return row;
-        }
-        return null;
-    }
-
-    function openLineage(entity, value) {
-        const row = findLineageRow(entity, value);
-        if (!row) return false;
-        row.click();
-        return true;
+    async function openLineage(entity, value) {
+        if (!window.dashboardLineage) throw new Error("Dashboard lineage is unavailable.");
+        return window.dashboardLineage.open(entity, value);
     }
 
     function lineageButton(entity, value) {
@@ -163,16 +149,21 @@
         button.type = "button";
         button.className = "chat-lineage";
         button.textContent = "View lineage";
-        button.addEventListener("click", () => {
+        button.addEventListener("click", async () => {
             const onDashboard = document.getElementById(LINEAGE[entity].list) !== null;
             if (!onDashboard) {
                 const url = `${DASHBOARD_URL}?lineage=${encodeURIComponent(entity)}&id=${encodeURIComponent(value)}`;
                 window.open(url, "_blank", "noopener");
                 return;
             }
-            if (!openLineage(entity, value)) {
-                button.disabled = true;
-                button.textContent = "Not in dashboard list";
+            button.disabled = true;
+            try {
+                button.textContent = await openLineage(entity, value) ? "View lineage" : "Not in dashboard list";
+            } catch (error) {
+                console.error("Could not load lineage", error);
+                button.textContent = "Could not load; retry";
+            } finally {
+                button.disabled = false;
             }
         });
         return button;
@@ -209,10 +200,16 @@
     const linkEntity = params.get("lineage");
     const linkId = params.get("id");
     if (linkEntity && linkId && Object.hasOwn(LINEAGE, linkEntity)) {
-        window.addEventListener("load", () => {
-            if (!openLineage(linkEntity, linkId)) {
+        window.addEventListener("load", async () => {
+            try {
+                if (!await openLineage(linkEntity, linkId)) {
+                    panel.hidden = false;
+                    addBubble("status", `${linkEntity.replaceAll("_", " ")} ${linkId} is not in the dashboard list.`);
+                }
+            } catch (error) {
+                console.error("Could not load lineage", error);
                 panel.hidden = false;
-                addBubble("status", `${linkEntity.replaceAll("_", " ")} ${linkId} is not in the dashboard list.`);
+                addBubble("status", "Could not load lineage. Please try again.");
             }
         });
     }

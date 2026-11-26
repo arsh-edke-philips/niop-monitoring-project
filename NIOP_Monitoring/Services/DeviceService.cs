@@ -23,22 +23,25 @@ namespace NIOP_Monitoring.Services
                                 WHERE dl.Description LIKE 'Device with Serial number % was added %'
                                 GROUP BY dl.DeviceId
                                 ),
+                                last_kitted AS (
+                                    SELECT
+                                        dl.DeviceId,
+                                        MAX(dl.CreatedDate) AS LastKittedDate
+                                    FROM DeviceLog dl
+                                    WHERE dl.Description LIKE '% Kitted %'
+                                    GROUP BY dl.DeviceId
+                                ),
                                 final_stage AS (
                                     SELECT
                                         dl.DeviceId,
                                         MIN(dl.CreatedDate) AS FinalStageDate
                                     FROM DeviceLog dl
+                                    LEFT JOIN last_kitted k ON k.DeviceId = dl.DeviceId
                                     WHERE
                                         dl.Description LIKE 'Device % placed in Pre-Built Kit %'
                                         OR (
                                             dl.Description LIKE 'Device % Ready To Ship'
-                                            AND NOT EXISTS (
-                                                SELECT 1
-                                                FROM DeviceLog d
-                                                WHERE d.DeviceId = dl.DeviceId
-                                                  AND d.Description LIKE '% Kitted %'
-                                                  AND d.CreatedDate > dl.CreatedDate
-                                            )
+                                            AND (k.LastKittedDate IS NULL OR dl.CreatedDate >= k.LastKittedDate)
                                         )
                                     GROUP BY dl.DeviceId
                                 )
@@ -49,8 +52,7 @@ namespace NIOP_Monitoring.Services
                                     ON f.DeviceId = r.DeviceId
                                 WHERE f.FinalStageDate > r.ReceivedDate";
 
-            var result = _connection.QuerySingleAsync<DeviceMetricsViewModel>(query).Result;
-            return result;
+            return await _connection.QuerySingleAsync<DeviceMetricsViewModel>(query);
         }
     }
 }

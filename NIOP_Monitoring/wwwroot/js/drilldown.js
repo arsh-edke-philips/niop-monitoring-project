@@ -45,19 +45,103 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 document.addEventListener('DOMContentLoaded', function () {
-    const searchInputs = document.querySelectorAll('.lineage-search');
+    const kinds = {
+        device: { modal: 'deviceTreeModal', data: 'deviceData', label: x => x.device, detail: x => `${x.deviceType}, ${x.part}` },
+        order: { modal: 'orderTreeModal', data: 'orderData', label: x => x.orderNumber, detail: x => `${x.orderType} · ${x.orderStatus}` },
+        enrollment: { modal: 'enrollmentTreeModal', data: 'enrollmentData', label: x => x.enrollmentNumber, detail: x => `${x.enrollmentStatus} · ${x.facility}` },
+        report: { modal: 'reportTreeModal', data: 'reportData', label: x => x.reportNumber, detail: x => `${x.reportType} · ${x.reportStatus}` },
+        prebuilt_kit: { modal: 'pbkTreeModal', data: 'pbkData', label: x => x.pbkSerialNumber, detail: x => `${x.center} · ${x.pbkStatus}` },
+        transfer: { modal: 'transferTreeModal', data: 'transferData', label: x => `Transfer #${x.transferNumber}`, detail: x => `${x.fromCenter} → ${x.toCenter} . ${x.transferStatus}` }
+    };
+    const lists = {};
 
-    searchInputs.forEach(function (input) {
-        input.addEventListener('keyup', function () {
-            const query = this.value.toLowerCase();
-            const targetId = this.dataset.target;
-            const rows = document.querySelectorAll('#' + targetId + ' .record-row');
+    document.querySelectorAll('.lineage-column[data-kind]').forEach(column => {
+        const kind = column.dataset.kind;
+        const config = kinds[kind];
+        const input = column.querySelector('.lineage-search');
+        const list = column.querySelector('.record-list');
+        const status = column.querySelector('.lineage-status');
+        const loadButton = column.querySelector('.lineage-load');
+        const previous = column.querySelector('.lineage-previous');
+        const next = column.querySelector('.lineage-next');
+        let currentPage = 1;
+        let exact = false;
+        let controller;
+        let timer;
 
-            rows.forEach(function (row) {
-                row.style.display = row.textContent.toLowerCase().indexOf(query) !== -1 ? '' : 'none';
+        async function loadPage(page, exactSearch = false) {
+            clearTimeout(timer);
+            if (controller) controller.abort();
+            const request = new AbortController();
+            controller = request;
+            const params = new URLSearchParams({ kind, search: input.value.trim(), page: String(page), exact: String(exactSearch) });
+            status.textContent = 'Loading...';
+            list.replaceChildren();
+            previous.disabled = true;
+            next.disabled = true;
+            try {
+                const response = await fetch(`${column.dataset.url}?${params}`, { signal: request.signal });
+                if (!response.ok) throw new Error(`Request failed (${response.status})`);
+                const result = await response.json();
+                if (controller !== request) return false;
+                currentPage = page;
+                exact = exactSearch;
+                for (const item of result.items) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'record-row';
+                    button.dataset.bsToggle = 'modal';
+                    button.dataset.bsTarget = `#${config.modal}`;
+                    button.dataset[config.data] = JSON.stringify(item);
+                    const label = document.createElement('span');
+                    label.textContent = config.label(item) ?? '';
+                    const detail = document.createElement('small');
+                    detail.textContent = config.detail(item);
+                    button.append(label, detail);
+                    list.appendChild(button);
+                }
+                previous.disabled = page <= 1;
+                next.disabled = !result.hasMore;
+                status.textContent = result.items.length ? `Page ${page}` : 'No matching records.';
+                return result.items.length > 0;
+            } catch (error) {
+                if (controller === request && error.name !== 'AbortError') {
+                    status.textContent = 'Could not load records. Please try again.';
+                }
+                throw error;
+            }
+        }
+
+        function run(page, exactSearch = false) {
+            loadPage(page, exactSearch).catch(error => {
+                if (error.name !== 'AbortError') console.error('Lineage list request failed', error);
             });
+        }
+        loadButton.addEventListener('click', () => run(1));
+        previous.addEventListener('click', () => run(currentPage - 1, exact));
+        next.addEventListener('click', () => run(currentPage + 1, exact));
+        input.addEventListener('input', () => {
+            clearTimeout(timer);
+            if (controller) controller.abort();
+            timer = setTimeout(() => run(1), 400);
         });
+        lists[kind] = {
+            async open(value) {
+                input.value = String(value).trim();
+                if (!await loadPage(1, true)) return false;
+                const row = list.querySelector('.record-row');
+                if (!row) return false;
+                row.click();
+                return true;
+            }
+        };
     });
+
+    window.dashboardLineage = {
+        open(kind, value) {
+            return lists[kind] ? lists[kind].open(value) : Promise.resolve(false);
+        }
+    };
 
     const getData = function (button, attr) {
         const raw = button.getAttribute(attr);

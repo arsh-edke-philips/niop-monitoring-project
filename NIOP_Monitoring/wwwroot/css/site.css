@@ -232,6 +232,17 @@ body {
     background: #fbfdff;
 }
 
+.lineage-controls {
+    display: flex;
+    gap: .4rem;
+    margin: .5rem 0;
+}
+
+.lineage-status {
+    color: #6b7b8f;
+    font-size: .82rem;
+}
+
     .lineage-column h3 {
         margin: 0 0 .75rem;
         font-size: 1rem;

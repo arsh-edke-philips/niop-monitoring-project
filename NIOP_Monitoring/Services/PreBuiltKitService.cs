@@ -13,13 +13,26 @@ namespace NIOP_Monitoring.Services
             _connection = connection;
         }
 
-        public async Task<List<PreBuiltKitPathViewModel>> GetPreBuiltKitsLineage()
+        public async Task<LineagePage<PreBuiltKitPathViewModel>> GetPreBuiltKitsLineage(LineagePageRequest page, CancellationToken ct)
         {
-            const string query = @"select distinct pbk.PackageSerialNumber as PBKSerialNumber, pbks.Name as PBKStatus, c.Name as Center,
+            const string query = @"with page as (
+                                     select distinct pbk.PackageSerialNumber
+                                     from PreBuiltKit pbk
+                                     inner join PreBuiltKitDetail pbkd on pbk.Id = pbkd.PreBuiltKitId
+                                     inner join PreBuiltKitStatus pbks on pbk.PreBuiltKitStatusId = pbks.Id
+                                     inner join Center c on pbk.CenterId = c.Id
+                                     inner join Kit k on pbk.KitId = k.Id
+                                     where (@Exact = 1 and CONVERT(nvarchar(30), pbk.PackageSerialNumber) = @Search)
+                                        or (@Exact = 0 and (@Search = '' or CHARINDEX(@Search, CONCAT(pbk.PackageSerialNumber, ' ', c.Name, N' · ', pbks.Name) COLLATE Latin1_General_100_CI_AS) > 0))
+                                     order by pbk.PackageSerialNumber
+                                     offset @Offset rows fetch next @FetchSize rows only
+                                     )
+                                     select distinct pbk.PackageSerialNumber as PBKSerialNumber, pbks.Name as PBKStatus, c.Name as Center,
                                      b.Number as BundleNumber, pbk.ExpirationDate ExpirationDate,
                                      k.Name as Kit, o.Number as OrderNumber, os.Name as OrderStatus, ot.Name as OrderType,
                                      pbkd.PartNumber as PartNumber
                                      from PreBuiltKit pbk
+                                     inner join page p on p.PackageSerialNumber = pbk.PackageSerialNumber
                                      inner join PreBuiltKitDetail pbkd
                                      on pbk.Id = pbkd.PreBuiltKitId
                                      inner join PreBuiltKitStatus pbks
@@ -38,7 +51,7 @@ namespace NIOP_Monitoring.Services
                                      on o.OrderTypeId = ot.id  
                                      order by PBKSerialNumber";
 
-            var rows = await _connection.QueryAsync<PreBuiltKitPathViewModel, OrderLineagePathViewModel, string, (PreBuiltKitPathViewModel Pbk, string PartNumber)>(query,
+            var rows = await _connection.QueryAsync<PreBuiltKitPathViewModel, OrderLineagePathViewModel, string, (PreBuiltKitPathViewModel Pbk, string PartNumber)>(new CommandDefinition(query, page, cancellationToken: ct),
             (pbk, order, partNumber) =>
             {
                 pbk.Order = order != null && order.OrderNumber > 0 ? order : null;
@@ -46,7 +59,7 @@ namespace NIOP_Monitoring.Services
             }, splitOn: "OrderNumber,PartNumber");
 
 
-            return rows
+            var result = rows
                    .GroupBy(r => r.Pbk.PBKSerialNumber)
                    .Select(g =>
                    {
@@ -58,6 +71,7 @@ namespace NIOP_Monitoring.Services
                        return pbk;
                    })
                    .ToList();
+            return LineagePage<PreBuiltKitPathViewModel>.From(result);
         }
     }
 }

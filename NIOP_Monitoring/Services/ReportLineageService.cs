@@ -13,7 +13,7 @@ namespace NIOP_Monitoring.Services
             _connection = connection;
         }
 
-        public async Task<List<ReportPathViewModel>> GetReportLineage()
+        public async Task<LineagePage<ReportPathViewModel>> GetReportLineage(LineagePageRequest page, CancellationToken ct)
         {
             const string query = @"
                                 select r.Number as ReportNumber, rs.Name as ReportStatus, rt.Name as ReportType,
@@ -38,10 +38,14 @@ namespace NIOP_Monitoring.Services
                                 left join AttachmentType at
                                 on a.AttachmentTypeId = at.Id
                                 left join ObjectType ot
-                                on a.ObjectTypeId = ot.Id";
+                                on a.ObjectTypeId = ot.Id
+                                where (@Exact = 1 and CONVERT(nvarchar(30), r.Number) = @Search)
+                                   or (@Exact = 0 and (@Search = '' or CHARINDEX(@Search, CONCAT(r.Number, ' ', rt.Name, N' · ', rs.Name) COLLATE Latin1_General_100_CI_AS) > 0))
+                                order by r.Number, r.Id
+                                offset @Offset rows fetch next @FetchSize rows only";
 
             var result = await _connection.QueryAsync<ReportPathViewModel, AttachmentViewModel, EnrollmentPathViewModel, ReportPathViewModel>(
-                query,
+                new CommandDefinition(query, page, cancellationToken: ct),
                 (report, attachment, enrollment) =>
                 {
                     report.Attachment = attachment;
@@ -50,7 +54,7 @@ namespace NIOP_Monitoring.Services
                 },
                 splitOn: "AttachmentId, EnrollmentNumber"
             );
-            return result.ToList();
+            return LineagePage<ReportPathViewModel>.From(result);
         }
     }
 }

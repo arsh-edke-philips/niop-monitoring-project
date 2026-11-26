@@ -13,7 +13,7 @@ namespace NIOP_Monitoring.Services
             _dbConnection = dbConnection;
         }
 
-        public async Task<List<OrderLineagePathViewModel>> GetOrderLineagePath()
+        public async Task<LineagePage<OrderLineagePathViewModel>> GetOrderLineagePath(LineagePageRequest page, CancellationToken ct)
         {
             const string query = @"select distinct o.Number as OrderNumber, od.BundleId as Bundle, k.Name as Kit, pbk.Id as PreBuiltKit,
                                       od.DeviceId as Device, f.Name as Facility,
@@ -34,10 +34,14 @@ namespace NIOP_Monitoring.Services
                                       Left join Facility as f
                                       on f.Id = o.FacilityId
                                       left join PreBuiltKit as pbk
-                                      on o.Id = pbk.OrderId";
+                                      on o.Id = pbk.OrderId
+                                      where (@Exact = 1 and CONVERT(nvarchar(30), o.Number) = @Search)
+                                         or (@Exact = 0 and (@Search = '' or CHARINDEX(@Search, CONCAT(o.Number, ' ', ot.Name, N' · ', os.Name) COLLATE Latin1_General_100_CI_AS) > 0))
+                                      order by o.Number, od.BundleId, k.Name, pbk.Id, od.DeviceId, f.Name, ot.Name, os.Name, c.Name, o.CreatedUser
+                                      offset @Offset rows fetch next @FetchSize rows only";
 
-            var result = await _dbConnection.QueryAsync<OrderLineagePathViewModel>(query);
-            return result.ToList();
+            var result = await _dbConnection.QueryAsync<OrderLineagePathViewModel>(new CommandDefinition(query, page, cancellationToken: ct));
+            return LineagePage<OrderLineagePathViewModel>.From(result);
         }
     }
 }
