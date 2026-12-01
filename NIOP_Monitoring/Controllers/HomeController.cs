@@ -46,7 +46,12 @@ namespace NIOP_Monitoring.Controllers
             _enrollmentLineageService = enrollmentLineageService;
         }
 
-        public async Task<IActionResult> Index()
+        public IActionResult Index()
+        {
+            return View();
+        }
+
+        public async Task<IActionResult> Dashboard()
         {
             var model = new OperationsDashboardViewModel
             {

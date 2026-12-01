@@ -9,7 +9,7 @@ class Settings(BaseSettings):
 
     dotnet_base_url: str = "https://localhost:5111"
     agent_api_key: SecretStr
-    http_timeout_seconds: float = 20.0
+    http_timeout_seconds: float = 45
     log_file: str = "agent.log"
     chat_api_key: SecretStr | None = None
     max_open_sessions: int = 50

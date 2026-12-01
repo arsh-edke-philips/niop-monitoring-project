@@ -26,7 +26,7 @@ class Element {
     }
 }
 
-function setup(fetchResponse) {
+function setup(fetchResponse, search = '') {
     const elements = Object.fromEntries([
         '.lineage-search', '.record-list', '.lineage-status',
         '.lineage-load', '.lineage-previous', '.lineage-next'
@@ -45,7 +45,7 @@ function setup(fetchResponse) {
     };
     const window = {};
     const context = {
-        document, window, URLSearchParams, AbortController,
+        document, window, location: { search }, URLSearchParams, AbortController,
         setTimeout, clearTimeout,
         console: { error() {} },
         fetch: async (url, options) => {
@@ -98,6 +98,14 @@ test('chat lineage lookup requests an exact identifier and opens its modal', asy
     assert.equal(row.dataset.bsTarget, '#deviceTreeModal');
     assert.equal(JSON.parse(row.dataset.deviceData).device, 'sample-1');
     assert.equal(row.clicked, true);
+});
+
+test('dashboard opens a linked chat lineage record', async () => {
+    const ui = setup(() => ({ ok: true, json: async () => ({ items: [item], hasMore: false }) }),
+        '?lineage=device&id=sample-1');
+    await waitFor(() => ui.elements['.record-list'].children[0]?.clicked);
+    assert.equal(ui.calls[0].get('search'), 'sample-1');
+    assert.equal(ui.calls[0].get('exact'), 'true');
 });
 
 test('typing a search requests matching records from the server', async () => {

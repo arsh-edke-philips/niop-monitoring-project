@@ -143,6 +143,18 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     };
 
+    const params = new URLSearchParams(location.search);
+    const linkEntity = params.get('lineage');
+    const linkId = params.get('id');
+    if (linkEntity && linkId && Object.hasOwn(kinds, linkEntity)) {
+        window.dashboardLineage.open(linkEntity, linkId).then(found => {
+            if (!found) window.alert('No matching lineage record was found.');
+        }).catch(error => {
+            console.error('Could not load lineage', error);
+            window.alert('Could not load lineage. Please try again.');
+        });
+    }
+
     const getData = function (button, attr) {
         const raw = button.getAttribute(attr);
         return raw ? JSON.parse(raw) : {};

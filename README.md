@@ -7,7 +7,7 @@ A monitoring dashboard and conversational assistant for NIOP inventory and order
 | Component | Purpose |
 | --- | --- |
 | **Operations dashboard** | Order volumes, pending/delayed orders, fulfillment and shipping metrics, distribution-center device counts, and device-flow durations. Interactive drilldowns show device, order, enrollment, report, prebuilt-kit, and transfer lineage. |
-| **Operations assistant** | Natural-language record lookups, identifier discovery, related-record queries, totals, and grouped counts. Available through the dashboard chat panel or a terminal. |
+| **Operations assistant** | Natural-language record lookups, identifier discovery, related-record queries, totals, and grouped counts. Available on the home page or in a terminal. |
 | **Agent data API** | A catalog-driven .NET API exposing approved entities and fields from SQL Server, rather than allowing the model to generate arbitrary SQL. |
 
 ## How it works
@@ -28,7 +28,7 @@ At startup, .NET validates the catalog against the database. Python then loads i
 
 The dashboard proxies chat to Python and relays streamed text and result tables using Server-Sent Events (SSE). Conversation IDs are kept in the dashboard's server-side session.
 
-**Technologies:** .NET 10 / ASP.NET Core MVC, Razor, Dapper, Microsoft.Data.SqlClient, SQL Server, Bootstrap, jQuery, and JavaScript; Python, GitHub Copilot SDK, FastAPI, Uvicorn, HTTPX, Pydantic Settings, and truststore.
+**Technologies:** .NET 10 / ASP.NET Core MVC, Razor, Dapper, Microsoft.Data.SqlClient, SQL Server, Bootstrap, jQuery, and JavaScript; Python, LiteLLM, FastAPI, Uvicorn, HTTPX, Pydantic Settings, and truststore.
 
 ## Repository layout
 
@@ -100,11 +100,13 @@ With the dashboard already running, start the chat API:
 .\.venv\Scripts\python.exe -m uvicorn app.api:app --host 127.0.0.1 --port 8001
 ```
 
-Check readiness from another terminal with `Invoke-RestMethod http://127.0.0.1:8001/health`; expect `status: ok`. Then open the dashboard's chat button. Use **New** to start a fresh conversation.
+Check readiness from another terminal with `Invoke-RestMethod http://127.0.0.1:8001/health`; expect `status: ok`. Open the home page to chat, and use **New chat** to start a fresh conversation. The navigation bar links to the dashboard.
 
 ## Using the assistant
 
 Ask questions such as "How many orders are there by status?", "Where is device `<serial-number>`?", or "Show reports for enrollment `<number>`", substituting real identifiers. Follow-up questions can use the current conversation's context. Ambiguous identifiers may trigger clarification; narrow the question when results are truncated.
+
+Result rows are collapsed by default; select the result count to inspect them. When lineage is available, choose a record if necessary and select **View lineage** to open its details on the dashboard.
 
 For terminal use, run either command from `Agent-Chatbot`:
 

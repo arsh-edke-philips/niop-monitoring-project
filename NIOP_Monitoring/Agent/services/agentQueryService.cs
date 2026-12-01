@@ -20,7 +20,7 @@ namespace NIOP_Monitoring.Agent
         private const int DefaultLimit = 10;
         private const int MaxLimit = 25;
         private const int MaxFilters = 10;
-        private const int TimeoutSeconds = 15;
+        private const int TimeoutSeconds = 30;
         private static readonly HashSet<string> Ops = ["eq", "contains"];
 
         private EntityDef GetEntity(string? name)

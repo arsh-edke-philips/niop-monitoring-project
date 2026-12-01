@@ -1,34 +1,40 @@
 (() => {
-    const DASHBOARD_URL = "/";
+    const DASHBOARD_URL = document.querySelector(".chat-page").dataset.dashboardUrl;
 
-    // entity name from the catalog -> the catalog column holding its number -> the list id in Index.cshtml
+    // Entity names and identifier columns used by the dashboard lineage lookup.
     const LINEAGE = {
-        device:       { key: "SerialNumber",     list: "device-list" },
-        order:        { key: "OrderNumber",      list: "order-list" },
-        enrollment:   { key: "EnrollmentNumber", list: "enrollment-list" },
-        report:       { key: "ReportNumber",     list: "report-list" },
-        prebuilt_kit: { key: "PBKSerialNumber",  list: "pbk-list" },
-        transfer:     { key: "TransferNumber",   list: "transfer-list" },
+        device:       { key: "SerialNumber" },
+        order:        { key: "OrderNumber" },
+        enrollment:   { key: "EnrollmentNumber" },
+        report:       { key: "ReportNumber" },
+        prebuilt_kit: { key: "PBKSerialNumber" },
+        transfer:     { key: "TransferNumber" },
     };
 
     const $ = id => document.getElementById(id);
-    const panel = $("chat-panel");
     const messages = $("chat-messages");
     const form = $("chat-form");
     const input = $("chat-input");
     const sendButton = $("chat-send");
+    const newButton = $("chat-new");
     const token = () => form.querySelector("input[name='__RequestVerificationToken']").value;
 
-    $("chat-toggle").addEventListener("click", () => {
-        panel.hidden = !panel.hidden;
-        if (!panel.hidden) input.focus();
-    });
-    $("chat-close").addEventListener("click", () => { panel.hidden = true; });
-
-    $("chat-new").addEventListener("click", async () => {
-        await fetch("/chat/new", { method: "POST", headers: { RequestVerificationToken: token() } });
-        messages.replaceChildren();
-        input.focus();
+    newButton.addEventListener("click", async () => {
+        newButton.disabled = true;
+        sendButton.disabled = true;
+        try {
+            const response = await fetch("/chat/new", { method: "POST", headers: { RequestVerificationToken: token() } });
+            if (!response.ok) throw new Error(`Request failed (${response.status})`);
+            messages.replaceChildren();
+            input.value = "";
+        } catch (error) {
+            console.error("Could not start a new chat:", error);
+            addBubble("status", "Could not start a new chat. Please try again.");
+        } finally {
+            newButton.disabled = false;
+            sendButton.disabled = false;
+            input.focus();
+        }
     });
 
     input.addEventListener("keydown", e => {
@@ -43,16 +49,19 @@
         const text = input.value.trim();
         if (!text || sendButton.disabled) return;
         input.value = "";
+        messages.querySelector(".chat-welcome")?.remove();
         addBubble("user", text);
         await ask(text);
     });
 
     async function ask(text) {
         sendButton.disabled = true;
+        newButton.disabled = true;
         const status = addBubble("status", "Thinking...");
         const answer = addBubble("bot", "");
         const tables = document.createElement("div");
         answer.after(tables);
+        let raw = "";  
 
         try {
             const resp = await fetch("/chat/send", {
@@ -67,7 +76,10 @@
             await readEvents(resp, (kind, data) => {
                 if (kind === "tool") status.textContent = describeTool(data);
                 else if (kind === "table") tables.appendChild(renderTable(data));
-                else if (kind === "delta") answer.textContent += data.text;
+                else if (kind === "delta") {                       // ← changed
+                    raw += data.text;
+                    answer.innerHTML = renderMarkdown(raw);
+                }
                 else if (kind === "error") answer.textContent = data.message;
                 scrollDown();
             });
@@ -78,6 +90,7 @@
         } finally {
             status.remove();
             sendButton.disabled = false;
+            newButton.disabled = false;
             input.focus();
         }
     }
@@ -107,10 +120,38 @@
 
     function renderTable({ entity, rows, truncated }) {
         const wrap = document.createElement("div");
-        wrap.className = "chat-table";
+        wrap.className = "chat-result";
+        if (!Array.isArray(rows) || rows.length === 0) return wrap;
         const columns = Object.keys(rows[0]);
-        const lineage = LINEAGE[entity];
+        const lineage = Object.hasOwn(LINEAGE, entity) ? LINEAGE[entity] : null;
 
+        if (lineage) {
+            const values = [...new Set(rows.map(row => row[lineage.key]).filter(value => value != null && String(value).trim() !== ""))];
+            if (values.length) {
+                const controls = document.createElement("div");
+                controls.className = "chat-lineage-controls";
+                if (values.length === 1) {
+                    controls.appendChild(lineageButton(entity, () => values[0]));
+                } else {
+                    const select = document.createElement("select");
+                    select.setAttribute("aria-label", `Select ${entity.replaceAll("_", " ")} for lineage`);
+                    for (const value of values) {
+                        const option = document.createElement("option");
+                        option.value = value;
+                        option.textContent = value;
+                        select.appendChild(option);
+                    }
+                    controls.append(select, lineageButton(entity, () => select.value));
+                }
+                wrap.appendChild(controls);
+            }
+        }
+
+        const details = document.createElement("details");
+        details.className = "chat-table";
+        const summary = document.createElement("summary");
+        summary.textContent = `Show ${rows.length} ${entity ? entity.replaceAll("_", " ") + " " : ""}result${rows.length === 1 ? "" : "s"}`;
+        details.appendChild(summary);
         const table = document.createElement("table");
         const head = table.createTHead().insertRow();
         for (const c of columns) {
@@ -122,14 +163,10 @@
         for (const row of rows) {
             const tr = body.insertRow();
             for (const c of columns) tr.insertCell().textContent = row[c] ?? "";
-            if (lineage) {
-                const cell = tr.insertCell();
-                const value = row[lineage.key];
-                if (value != null) cell.appendChild(lineageButton(entity, value));
-            }
         }
 
-        wrap.appendChild(table);
+        details.appendChild(table);
+        wrap.appendChild(details);
         if (truncated) {
             const note = document.createElement("p");
             note.className = "chat-note";
@@ -139,32 +176,14 @@
         return wrap;
     }
 
-    async function openLineage(entity, value) {
-        if (!window.dashboardLineage) throw new Error("Dashboard lineage is unavailable.");
-        return window.dashboardLineage.open(entity, value);
-    }
-
     function lineageButton(entity, value) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "chat-lineage";
         button.textContent = "View lineage";
-        button.addEventListener("click", async () => {
-            const onDashboard = document.getElementById(LINEAGE[entity].list) !== null;
-            if (!onDashboard) {
-                const url = `${DASHBOARD_URL}?lineage=${encodeURIComponent(entity)}&id=${encodeURIComponent(value)}`;
-                window.open(url, "_blank", "noopener");
-                return;
-            }
-            button.disabled = true;
-            try {
-                button.textContent = await openLineage(entity, value) ? "View lineage" : "Not in dashboard list";
-            } catch (error) {
-                console.error("Could not load lineage", error);
-                button.textContent = "Could not load; retry";
-            } finally {
-                button.disabled = false;
-            }
+        button.addEventListener("click", () => {
+            const params = new URLSearchParams({ lineage: entity, id: String(value()) });
+            window.open(`${DASHBOARD_URL}?${params}`, "_blank", "noopener");
         });
         return button;
     }
@@ -192,25 +211,12 @@
         return div;
     }
 
+    function renderMarkdown(text) {
+        return DOMPurify.sanitize(marked.parse(text));
+    }
+
     function scrollDown() {
         messages.scrollTop = messages.scrollHeight;
     }
 
-    const params = new URLSearchParams(location.search);
-    const linkEntity = params.get("lineage");
-    const linkId = params.get("id");
-    if (linkEntity && linkId && Object.hasOwn(LINEAGE, linkEntity)) {
-        window.addEventListener("load", async () => {
-            try {
-                if (!await openLineage(linkEntity, linkId)) {
-                    panel.hidden = false;
-                    addBubble("status", `${linkEntity.replaceAll("_", " ")} ${linkId} is not in the dashboard list.`);
-                }
-            } catch (error) {
-                console.error("Could not load lineage", error);
-                panel.hidden = false;
-                addBubble("status", "Could not load lineage. Please try again.");
-            }
-        });
-    }
 })();
