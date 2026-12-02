@@ -37,17 +37,23 @@ class Element {
     focus() {}
 }
 
-function setup(events, resetOk = true) {
+function setup(events, resetOk = true, openLineage = async () => true) {
     const elements = Object.fromEntries(['chat-messages', 'chat-form', 'chat-input', 'chat-send', 'chat-new']
         .map(id => [id, new Element()]));
     const opened = [];
+    const lineageCalls = [];
     const document = {
         getElementById: id => elements[id],
-        querySelector: () => ({ dataset: { dashboardUrl: '/Home/Dashboard' } }),
         createElement: tag => new Element(tag)
     };
     const context = {
-        document, window: { open: (...args) => opened.push(args) },
+        document, window: {
+            open: (...args) => opened.push(args),
+            lineageModal: { open: (entity, value, button) => {
+                lineageCalls.push({ entity, value, button });
+                return openLineage(entity, value, button);
+            } }
+        },
         URLSearchParams, TextDecoder, console: { error() {} },
         fetch: async url => url === '/chat/new' ? { ok: resetOk, status: 500 } : {
             ok: true,
@@ -63,7 +69,7 @@ function setup(events, resetOk = true) {
     };
     const script = fs.readFileSync(path.join(__dirname, '..', 'wwwroot', 'js', 'chat.js'), 'utf8');
     vm.runInNewContext(script, context);
-    return { elements, opened };
+    return { elements, opened, lineageCalls };
 }
 
 test('streamed results stay collapsed while lineage is selectable', async () => {
@@ -73,7 +79,7 @@ test('streamed results stay collapsed while lineage is selectable', async () => 
             { SerialNumber: 'second & third', Status: 'Pending' }
         ], truncated: true
     }) + '\n\nevent: delta\ndata: {"text":"Two devices found."}\n\n';
-    const { elements, opened } = setup(event);
+    const { elements, opened, lineageCalls } = setup(event);
     elements['chat-input'].value = 'Find devices';
     await elements['chat-form'].listeners.submit({ preventDefault() {} });
     const result = elements['chat-messages'].children[2].children[0];
@@ -83,9 +89,11 @@ test('streamed results stay collapsed while lineage is selectable', async () => 
     assert.equal(details.children[1].children[1].children.length, 2);
     assert.match(note.textContent, /More exist/);
     controls.children[0].value = 'second & third';
-    controls.children[1].listeners.click();
-    assert.equal(opened[0][0], '/Home/Dashboard?lineage=device&id=second+%26+third');
-    assert.equal(opened[0][1], '_blank');
+    await controls.children[1].listeners.click();
+    assert.equal(lineageCalls[0].entity, 'device');
+    assert.equal(lineageCalls[0].value, 'second & third');
+    assert.equal(lineageCalls[0].button, controls.children[1]);
+    assert.equal(opened.length, 0);
 });
 
 test('failed new chat preserves the conversation and reports an error', async () => {
@@ -97,16 +105,55 @@ test('failed new chat preserves the conversation and reports an error', async ()
     assert.equal(elements['chat-send'].disabled, false);
 });
 
-test('a single record links directly to lineage and results without an identifier stay accessible', async () => {
+test('a single record opens local lineage and results without an identifier stay accessible', async () => {
     const event = [
         { entity: 'order', rows: [{ OrderNumber: 'order-1' }] },
         { entity: 'order', rows: [{ Status: 'Pending' }] }
     ].map(result => 'event: table\ndata: ' + JSON.stringify(result) + '\n\n').join('');
-    const { elements, opened } = setup(event);
+    const { elements, opened, lineageCalls } = setup(event);
     elements['chat-input'].value = 'Find orders';
     await elements['chat-form'].listeners.submit({ preventDefault() {} });
     const results = elements['chat-messages'].children[2].children;
-    results[0].children[0].children[0].listeners.click();
-    assert.equal(opened[0][0], '/Home/Dashboard?lineage=order&id=order-1');
+    await results[0].children[0].children[0].listeners.click();
+    assert.equal(lineageCalls[0].entity, 'order');
+    assert.equal(lineageCalls[0].value, 'order-1');
+    assert.equal(opened.length, 0);
     assert.equal(results[1].children[0].tag, 'details');
 });
+
+test('lineage loading prevents duplicate requests and re-enables the button', async () => {
+    let finish;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const event = 'event: table\ndata: {"entity":"device","rows":[{"SerialNumber":"sample-1"}]}\n\n';
+    const { elements, lineageCalls } = setup(event, true, () => pending);
+    elements['chat-input'].value = 'Find device';
+    await elements['chat-form'].listeners.submit({ preventDefault() {} });
+    const controls = elements['chat-messages'].children[2].children[0].children[0];
+    const [button, status] = controls.children;
+    const loading = button.listeners.click();
+    assert.equal(button.disabled, true);
+    assert.match(status.textContent, /Loading/);
+    await button.listeners.click();
+    assert.equal(lineageCalls.length, 1);
+    finish(true);
+    await loading;
+    assert.equal(button.disabled, false);
+    assert.equal(status.textContent, '');
+});
+
+for (const [outcome, openLineage, message] of [
+    ['missing', async () => false, /No matching lineage record/],
+    ['failed', async () => { throw new Error('Request failed (500)'); }, /Could not load lineage/]
+]) {
+    test(`${outcome} lineage reports an error without navigating`, async () => {
+        const event = 'event: table\ndata: {"entity":"device","rows":[{"SerialNumber":"sample-1"}]}\n\n';
+        const { elements, opened } = setup(event, true, openLineage);
+        elements['chat-input'].value = 'Find device';
+        await elements['chat-form'].listeners.submit({ preventDefault() {} });
+        const [button, status] = elements['chat-messages'].children[2].children[0].children[0].children;
+        await button.listeners.click();
+        assert.match(status.textContent, message);
+        assert.equal(button.disabled, false);
+        assert.equal(opened.length, 0);
+    });
+}

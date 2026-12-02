@@ -106,7 +106,7 @@ Check readiness from another terminal with `Invoke-RestMethod http://127.0.0.1:8
 
 Ask questions such as "How many orders are there by status?", "Where is device `<serial-number>`?", or "Show reports for enrollment `<number>`", substituting real identifiers. Follow-up questions can use the current conversation's context. Ambiguous identifiers may trigger clarification; narrow the question when results are truncated.
 
-Result rows are collapsed by default; select the result count to inspect them. When lineage is available, choose a record if necessary and select **View lineage** to open its details on the dashboard.
+Result rows are collapsed by default; select the result count to inspect them. When lineage is available, choose a record if necessary and select **View lineage** to open its details in a modal on the chat page.
 
 For terminal use, run either command from `Agent-Chatbot`:
 

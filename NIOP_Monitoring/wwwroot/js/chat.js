@@ -1,7 +1,5 @@
 (() => {
-    const DASHBOARD_URL = document.querySelector(".chat-page").dataset.dashboardUrl;
-
-    // Entity names and identifier columns used by the dashboard lineage lookup.
+    // Entity names and identifier columns used by the lineage lookup.
     const LINEAGE = {
         device:       { key: "SerialNumber" },
         order:        { key: "OrderNumber" },
@@ -18,6 +16,7 @@
     const sendButton = $("chat-send");
     const newButton = $("chat-new");
     const token = () => form.querySelector("input[name='__RequestVerificationToken']").value;
+    let lineageLoading = false;
 
     newButton.addEventListener("click", async () => {
         newButton.disabled = true;
@@ -130,8 +129,11 @@
             if (values.length) {
                 const controls = document.createElement("div");
                 controls.className = "chat-lineage-controls";
+                const status = document.createElement("span");
+                status.className = "chat-status";
+                status.setAttribute("aria-live", "polite");
                 if (values.length === 1) {
-                    controls.appendChild(lineageButton(entity, () => values[0]));
+                    controls.appendChild(lineageButton(entity, () => values[0], status));
                 } else {
                     const select = document.createElement("select");
                     select.setAttribute("aria-label", `Select ${entity.replaceAll("_", " ")} for lineage`);
@@ -141,8 +143,9 @@
                         option.textContent = value;
                         select.appendChild(option);
                     }
-                    controls.append(select, lineageButton(entity, () => select.value));
+                    controls.append(select, lineageButton(entity, () => select.value, status));
                 }
+                controls.appendChild(status);
                 wrap.appendChild(controls);
             }
         }
@@ -176,14 +179,26 @@
         return wrap;
     }
 
-    function lineageButton(entity, value) {
+    function lineageButton(entity, value, status) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "chat-lineage";
         button.textContent = "View lineage";
-        button.addEventListener("click", () => {
-            const params = new URLSearchParams({ lineage: entity, id: String(value()) });
-            window.open(`${DASHBOARD_URL}?${params}`, "_blank", "noopener");
+        button.addEventListener("click", async () => {
+            if (lineageLoading) return;
+            lineageLoading = true;
+            button.disabled = true;
+            status.textContent = "Loading lineage...";
+            try {
+                const found = await window.lineageModal.open(entity, value(), button);
+                status.textContent = found ? "" : "No matching lineage record was found.";
+            } catch (error) {
+                console.error("Could not load lineage:", error);
+                status.textContent = "Could not load lineage. Please try again.";
+            } finally {
+                lineageLoading = false;
+                button.disabled = false;
+            }
         });
         return button;
     }
