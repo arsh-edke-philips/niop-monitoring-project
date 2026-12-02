@@ -13,9 +13,14 @@ class Element {
         this.value = '';
         this.disabled = false;
         this.className = '';
+        this.style = {};
     }
 
     addEventListener(name, callback) { this.listeners[name] = callback; }
+    getAttribute(name) {
+        const key = name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+        return this.dataset[key];
+    }
     dispatch(name) { if (this.listeners[name]) this.listeners[name](); }
     click() { this.clicked = true; this.dispatch('click'); }
     append(...children) { this.children.push(...children); }
@@ -26,7 +31,7 @@ class Element {
     }
 }
 
-function setup(fetchResponse, search = '') {
+function setup(fetchResponse, search = '', chatPage = false) {
     const elements = Object.fromEntries([
         '.lineage-search', '.record-list', '.lineage-status',
         '.lineage-load', '.lineage-previous', '.lineage-next'
@@ -37,10 +42,14 @@ function setup(fetchResponse, search = '') {
     };
     const ready = [];
     const calls = [];
+    const modalElements = {};
+    const shown = [];
     const document = {
         addEventListener: (name, callback) => { if (name === 'DOMContentLoaded') ready.push(callback); },
-        getElementById: () => null,
-        querySelectorAll: selector => selector === '.lineage-column[data-kind]' ? [column] : [],
+        getElementById: id => chatPage ? (modalElements[id] ||= new Element()) : null,
+        querySelector: selector => chatPage && selector === '[data-lineage-url]'
+            ? { dataset: { lineageUrl: '/Home/Lineage' } } : null,
+        querySelectorAll: selector => !chatPage && selector === '.lineage-column[data-kind]' ? [column] : [],
         createElement: () => new Element()
     };
     const window = {};
@@ -48,6 +57,12 @@ function setup(fetchResponse, search = '') {
         document, window, location: { search }, URLSearchParams, AbortController,
         setTimeout, clearTimeout,
         console: { error() {} },
+        bootstrap: { Modal: { getOrCreateInstance: modal => ({
+            show(button) {
+                modal.listeners['show.bs.modal']({ relatedTarget: button });
+                shown.push(modal);
+            }
+        }) } },
         fetch: async (url, options) => {
             const params = new URL(url, 'http://localhost').searchParams;
             calls.push(params);
@@ -57,7 +72,7 @@ function setup(fetchResponse, search = '') {
     const script = fs.readFileSync(path.join(__dirname, '..', 'wwwroot', 'js', 'drilldown.js'), 'utf8');
     vm.runInNewContext(script, context);
     ready.forEach(callback => callback());
-    return { elements, window, calls };
+    return { elements, window, calls, modalElements, shown };
 }
 
 async function waitFor(predicate) {
@@ -129,4 +144,38 @@ test('request failures display an error and allow a retry', async () => {
     await waitFor(() => ui.elements['.lineage-status'].textContent.startsWith('Could not load'));
     ui.elements['.lineage-load'].click();
     await waitFor(() => ui.elements['.lineage-status'].textContent === 'No matching records.');
+});
+
+for (const [kind, modal, header, record] of [
+    ['device', 'deviceTreeModal', 'deviceHeader', { device: 'sample-1' }],
+    ['order', 'orderTreeModal', 'orderHeader', { orderNumber: 'sample-1' }],
+    ['enrollment', 'enrollmentTreeModal', 'enrollmentHeader', { enrollmentNumber: 'sample-1' }],
+    ['report', 'reportTreeModal', 'reportHeader', { reportNumber: 'sample-1' }],
+    ['prebuilt_kit', 'pbkTreeModal', 'pbkHeader', { pbkSerialNumber: 'sample-1' }],
+    ['transfer', 'transferTreeModal', 'transferHeader', { transferNumber: 'sample-1' }]
+]) {
+    test(`chat requests and populates the ${kind} modal`, async () => {
+        const ui = setup(() => ({ ok: true, json: async () => ({ items: [record], hasMore: false }) }), '', true);
+        const button = new Element();
+        assert.equal(ui.calls.length, 0);
+        assert.equal(await ui.window.lineageModal.open(kind, ' sample-1 ', button), true);
+        assert.equal(ui.calls[0].get('kind'), kind);
+        assert.equal(ui.calls[0].get('search'), 'sample-1');
+        assert.equal(ui.calls[0].get('page'), '1');
+        assert.equal(ui.calls[0].get('exact'), 'true');
+        assert.deepEqual(ui.shown, [ui.modalElements[modal]]);
+        assert.match(ui.modalElements[header].textContent, /sample-1/);
+    });
+}
+
+test('chat does not open a modal when no lineage record matches', async () => {
+    const ui = setup(() => ({ ok: true, json: async () => ({ items: [], hasMore: false }) }), '', true);
+    assert.equal(await ui.window.lineageModal.open('device', 'missing', new Element()), false);
+    assert.equal(ui.shown.length, 0);
+});
+
+test('chat lineage request errors propagate without opening a modal', async () => {
+    const ui = setup(() => ({ ok: false, status: 500 }), '', true);
+    await assert.rejects(ui.window.lineageModal.open('device', 'sample-1', new Element()), /Request failed \(500\)/);
+    assert.equal(ui.shown.length, 0);
 });

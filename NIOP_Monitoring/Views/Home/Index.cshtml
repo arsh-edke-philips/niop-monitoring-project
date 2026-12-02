@@ -4,7 +4,7 @@
 }
 
 <section class="chat-page" aria-label="NIOP assistant"
-         data-dashboard-url="@Url.Action("Dashboard", "Home")">
+         data-lineage-url="@Url.Action("Lineage", "Home")">
     <div class="chat-page-heading">
         <h1>NIOP Monitoring &amp; Operations Assistant</h1>
         <button id="chat-new" type="button">New chat</button>
@@ -21,7 +21,10 @@
     </form>
 </section>
 
+<partial name="_LineageModals" />
+
 @section Scripts {
+    <script src="~/js/drilldown.js" asp-append-version="true"></script>
     <script src="~/lib/marked/marked.umd.js"></script>
     <script src="~/lib/dompurify/purify.min.js"></script>
     <script src="~/js/chat.js" asp-append-version="true"></script>

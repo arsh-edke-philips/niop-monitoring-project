@@ -143,6 +143,23 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     };
 
+    window.lineageModal = {
+        async open(kind, value, button) {
+            const host = document.querySelector('[data-lineage-url]');
+            if (!Object.hasOwn(kinds, kind) || !host) throw new Error('Lineage is not available on this page.');
+            const config = kinds[kind];
+            const params = new URLSearchParams({ kind, search: String(value).trim(), page: '1', exact: 'true' });
+            const response = await fetch(`${host.dataset.lineageUrl}?${params}`);
+            if (!response.ok) throw new Error(`Request failed (${response.status})`);
+            const result = await response.json();
+            if (!result.items.length) return false;
+            button.dataset[config.data] = JSON.stringify(result.items[0]);
+            const modal = document.getElementById(config.modal);
+            bootstrap.Modal.getOrCreateInstance(modal).show(button);
+            return true;
+        }
+    };
+
     const params = new URLSearchParams(location.search);
     const linkEntity = params.get('lineage');
     const linkId = params.get('id');
