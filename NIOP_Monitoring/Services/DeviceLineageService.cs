@@ -37,12 +37,37 @@ namespace NIOP_Monitoring.Services
             //                           order by d.SerialNumber, d.Id, od.Id
             //                           offset @Offset rows fetch next @FetchSize rows only";
 
-            const string query = @"SELECT
+            const string query = @"WITH paged AS (
+                                    SELECT d.Id AS DeviceId, d.SerialNumber, pbkd.Id AS PbkdId
+                                    FROM dbo.Device d
+                                    LEFT JOIN dbo.PreBuiltKitDetail pbkd ON pbkd.DeviceId = d.Id
+                                    LEFT JOIN dbo.DeviceType        dt   ON dt.Id = d.DeviceTypeId
+                                    WHERE d.SerialNumber IS NOT NULL
+                                    AND NOT EXISTS (
+                                        SELECT 1 FROM dbo.Device d2
+                                        WHERE d2.SerialNumber = d.SerialNumber AND d2.Id > d.Id
+                                    )
+                                    AND (
+                                        (@Exact = 1 AND d.SerialNumber COLLATE Latin1_General_100_CI_AS = @Search)
+                                        OR
+                                        (@Exact = 0 AND (
+                                            @Search = ''
+                                            OR CHARINDEX(
+                                                @Search,
+                                                CONCAT(d.SerialNumber, ' ', dt.Name, ', ', d.PartNumber)
+                                                    COLLATE Latin1_General_100_CI_AS
+                                            ) > 0
+                                        ))
+                                    )
+                                    ORDER BY d.SerialNumber, d.Id, pbkd.Id
+                                    OFFSET @Offset ROWS FETCH NEXT @FetchSize ROWS ONLY
+                                )
+                                SELECT
                                     d.SerialNumber,
                                     d.PartNumber,
                                     lo.BundleId,
                                     lo.OrderNumber,
-                                    ords.OrderNumbers,
+                                    ords.OrderNumbersJson,
                                     ords.OrderCount,
                                     pbk.PackageSerialNumber   AS PBKSerialNumber,
                                     l.Name               AS Location,
@@ -53,9 +78,10 @@ namespace NIOP_Monitoring.Services
                                     f.Name               AS Facility,
                                     lt.TransferNumber,
                                     d.PurchaseOrderNumber
-                                FROM dbo.Device d
-                                LEFT JOIN PreBuiltKitDetail  pbkd ON pbkd.DeviceId = d.Id
-                                LEFT JOIN PreBuiltKit        pbk  ON pbk.Id = pbkd.PreBuiltKitId
+                                FROM paged p
+                                JOIN dbo.Device d ON d.Id = p.DeviceId
+                                LEFT JOIN dbo.PreBuiltKitDetail pbkd ON pbkd.Id = p.PbkdId
+                                LEFT JOIN dbo.PreBuiltKit    pbk  ON pbk.Id = pbkd.PreBuiltKitId
                                 LEFT JOIN dbo.DeviceType     dt   ON dt.Id   = d.DeviceTypeId
                                 LEFT JOIN dbo.DeviceCategory dc   ON dc.Id   = dt.DeviceCategoryId
                                 LEFT JOIN dbo.DeviceConfig   dcfg ON dcfg.Id = d.DeviceConfigId
@@ -70,8 +96,8 @@ namespace NIOP_Monitoring.Services
                                     ORDER BY od.Id DESC
                                 ) lo
                                 OUTER APPLY (
-                                    SELECT STRING_AGG(CAST(x.Number AS NVARCHAR(MAX)), ', ')
-                                            WITHIN GROUP (ORDER BY x.Number) AS OrderNumbers,
+                                    SELECT CONCAT('[', STRING_AGG(CASE WHEN x.Number IS NOT NULL THEN '""' + STRING_ESCAPE(CAST(x.Number AS NVARCHAR(MAX)), 'json') + '""' END, ',')
+                                            WITHIN GROUP (ORDER BY x.Number), ']') AS OrderNumbersJson,
                                         COUNT(*) AS OrderCount
                                     FROM (SELECT DISTINCT o.Number
                                         FROM dbo.OrderDetail od
@@ -85,28 +111,10 @@ namespace NIOP_Monitoring.Services
                                     WHERE td.DeviceId = d.Id
                                     ORDER BY td.Id DESC
                                 ) lt
-                                WHERE d.Id = (
-                                    SELECT MAX(d2.Id)
-                                    FROM dbo.Device d2
-                                    WHERE d2.SerialNumber = d.SerialNumber
-                                )
-                                AND (
-                                    (@Exact = 1 AND d.SerialNumber COLLATE Latin1_General_100_CI_AS = @Search)
-                                    OR
-                                    (@Exact = 0 AND (
-                                        @Search = ''
-                                        OR CHARINDEX(
-                                            @Search,
-                                            CONCAT(d.SerialNumber, ' ', dt.Name, ', ', d.PartNumber)
-                                                COLLATE Latin1_General_100_CI_AS
-                                        ) > 0
-                                    ))
-                                )
-                                ORDER BY d.SerialNumber, d.Id, pbkd.Id
-                                OFFSET @Offset ROWS FETCH NEXT @FetchSize ROWS ONLY
-                                ";
+                                ORDER BY p.SerialNumber, p.DeviceId, p.PbkdId
+                                OPTION (RECOMPILE)";
 
-            var result = await _connection.QueryAsync<DeviceLineagePathViewModel>(new CommandDefinition(query, page, cancellationToken: ct));
+            var result = await _connection.QueryAsync<DeviceLineagePathViewModel>(new CommandDefinition(query, page,commandTimeout:90, cancellationToken: ct));
             return LineagePage<DeviceLineagePathViewModel>.From(result);
         }
     }

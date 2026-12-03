@@ -24,6 +24,8 @@ The dashboard uses C# services and Dapper queries to build Razor view models. Th
 
 Dashboard lineage lists load on demand: select **Load** or enter a search, then use **Previous** and **Next** to browse 25 records at a time. Searches run against the full list, not just the current page; selecting a record opens its lineage details.
 
+Lineage details show related identifiers and counts within the same record. Related values are returned as JSON arrays and displayed as lists, preserving commas and other characters in each value. Lists such as report numbers and types or transfer device serials and types are separate summaries and do not imply item-by-item pairing.
+
 At startup, .NET validates the catalog against the database. Python then loads its public metadata to build the assistant's instructions and three tools: `query_entity`, `find_by_identifier`, and `count_entity`. The model selects tools; .NET validates their inputs and executes parameterized queries. Record lookups require filters and return at most 25 rows; larger results are flagged as truncated. Configured sensitive fields are masked in agent responses.
 
 The dashboard proxies chat to Python and relays streamed text and result tables using Server-Sent Events (SSE). Conversation IDs are kept in the dashboard's server-side session.

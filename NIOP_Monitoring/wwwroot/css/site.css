@@ -734,14 +734,17 @@ body {
     text-align: right;
 }
 
-#pbk-partNumber,
-#pbk-partNumber span {
-    color: #111;
+.tree-list {
+    min-width: 0;
+    max-width: 20rem;
+    color: #333;
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
-#trn-devices,
-#trn-devices span {
-    color: #111;
+.tree-list ul {
+    margin: 0;
+    padding-left: 1.25rem;
 }
 
 .tree-arrow {

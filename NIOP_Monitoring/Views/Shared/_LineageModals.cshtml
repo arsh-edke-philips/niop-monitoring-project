@@ -36,7 +36,11 @@
                         <div class="tree-node">
                             <div class="tree-label">Order</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Order ID:</span><strong id="dev-order">—</strong></div>
+                                <div class="tree-row"><span>Latest Order Number:</span><strong id="dev-order">—</strong></div>
+                                <div class="tree-row"><span>Order Numbers:</span><div class="tree-list" id="dev-orders">—</div></div>
+                                <div class="tree-row"><span>Order Count:</span><strong id="dev-orderCount">—</strong></div>
+                                <div class="tree-row"><span>Pre-Built Kit:</span><strong id="dev-pbk">—</strong></div>
+                                <div class="tree-row"><span>Latest Transfer:</span><strong id="dev-transfer">—</strong></div>
                             </div>
                         </div>
                     </div>
@@ -67,28 +71,32 @@
                                 <div class="tree-row"><span>Center:</span><strong id="ord-center"></strong></div>
                                 <div class="tree-row"><span>Facility:</span><strong id="ord-facility"></strong></div>
                                 <div class="tree-row"><span>Created By:</span><strong id="ord-user"></strong></div>
+                                <div class="tree-row"><span>Enrollment Number:</span><strong id="ord-enrollment"></strong></div>
                             </div>
                         </div>
                         <div class="tree-arrow">→</div>
                         <div class="tree-node">
                             <div class="tree-label">Kit</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Kit ID:</span><strong id="ord-kit">—</strong></div>
-                                <div class="tree-row"><span>Pre-Built Kit:</span><strong id="ord-prebuilt">—</strong></div>
+                                <div class="tree-row"><span>Kits:</span><div class="tree-list" id="ord-kit">—</div></div>
+                                <div class="tree-row"><span>Pre-Built Kits:</span><div class="tree-list" id="ord-prebuilt">—</div></div>
+                                <div class="tree-row"><span>Pre-Built Kit Count:</span><strong id="ord-pbkCount">—</strong></div>
                             </div>
                         </div>
                         <div class="tree-arrow">→</div>
                         <div class="tree-node">
                             <div class="tree-label">Bundle</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Bundle ID:</span><strong id="ord-bundle">—</strong></div>
+                                <div class="tree-row"><span>Bundle IDs:</span><div class="tree-list" id="ord-bundle">—</div></div>
+                                <div class="tree-row"><span>Bundle Count:</span><strong id="ord-bundleCount">—</strong></div>
                             </div>
                         </div>
                         <div class="tree-arrow">→</div>
                         <div class="tree-node">
                             <div class="tree-label">Device</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Device ID:</span><strong id="ord-device">—</strong></div>
+                                <div class="tree-row"><span>Device Serials:</span><div class="tree-list" id="ord-device">—</div></div>
+                                <div class="tree-row"><span>Device Count:</span><strong id="ord-deviceCount">—</strong></div>
                             </div>
                         </div>
                     </div>
@@ -124,26 +132,25 @@
                         <div class="tree-node">
                             <div class="tree-label">Attachment</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Attachment ID:</span><strong id="enr-attachmentId"></strong></div>
-                                <div class="tree-row"><span>Content Type:</span><strong id="enr-contentType"></strong></div>
-                                <div class="tree-row"><span>Attachment Type:</span><strong id="enr-attachmentType"></strong></div>
-                                <div class="tree-row"><span>Object Type:</span><strong id="enr-objectType"></strong></div>
+                                <div class="tree-row"><span>Attachment IDs:</span><div class="tree-list" id="enr-attachmentId"></div></div>
+                                <div class="tree-row"><span>Count:</span><strong id="enr-attachmentCount"></strong></div>
                             </div>
                         </div>
                         <div class="tree-arrow">→</div>
                         <div class="tree-node">
                             <div class="tree-label">Report</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Report Number:</span><strong id="enr-reportNumber"></strong></div>
-                                <div class="tree-row"><span>Report Type:</span><strong id="enr-reportType"></strong></div>
-                                <div class="tree-row"><span>Report File ID:</span><strong id="enr-reportFileId"></strong></div>
+                                <div class="tree-row"><span>Report Numbers:</span><div class="tree-list" id="enr-reportNumber"></div></div>
+                                <div class="tree-row"><span>Report Types:</span><div class="tree-list" id="enr-reportType"></div></div>
+                                <div class="tree-row"><span>Count:</span><strong id="enr-reportCount"></strong></div>
                             </div>
                         </div>
                         <div class="tree-arrow">→</div>
                         <div class="tree-node">
                             <div class="tree-label">Order</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Order Number:</span><strong id="enr-orderNumber"></strong></div>
+                                <div class="tree-row"><span>Order Numbers:</span><div class="tree-list" id="enr-orderNumber"></div></div>
+                                <div class="tree-row"><span>Count:</span><strong id="enr-orderCount"></strong></div>
                             </div>
                         </div>
                     </div>
@@ -170,6 +177,7 @@
                                 <div class="tree-row"><span>Status:</span><strong id="rep-status"></strong></div>
                                 <div class="tree-row"><span>Type:</span><strong id="rep-type"></strong></div>
                                 <div class="tree-row"><span>Number:</span><strong id="rep-number"></strong></div>
+                                <div class="tree-row"><span>Created:</span><strong id="rep-created"></strong></div>
                                 <div class="tree-row"><span>On Hold:</span><strong id="rep-onhold"></strong></div>
                                 <div class="tree-row"><span>On Hold By:</span><strong id="rep-onholdby"></strong></div>
                                 <div class="tree-row"><span>On Hold Reason:</span><strong id="rep-onholdreason"></strong></div>
@@ -228,7 +236,10 @@
                         <div class="tree-node">
                             <div class="tree-label">Kit</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>Part Numbers:</span><strong id="pbk-partNumber"></strong></div>
+                                <div class="tree-row"><span>Part Numbers:</span><div class="tree-list" id="pbk-partNumber"></div></div>
+                                <div class="tree-row"><span>Part Count:</span><strong id="pbk-partCount"></strong></div>
+                                <div class="tree-row"><span>Device Serials:</span><div class="tree-list" id="pbk-devices"></div></div>
+                                <div class="tree-row"><span>Device Count:</span><strong id="pbk-deviceCount"></strong></div>
                             </div>
                         </div>
                         <div class="tree-arrow">→</div>
@@ -238,7 +249,6 @@
                                 <div class="tree-row"><span>Order Number:</span><strong id="pbk-orderNumber"></strong></div>
                                 <div class="tree-row"><span>Order Status:</span><strong id="pbk-orderStatus"></strong></div>
                                 <div class="tree-row"><span>Order Type:</span><strong id="pbk-orderType"></strong></div>
-                                <div class="tree-row"><span>Order Center:</span><strong id="pbk-orderCenter"></strong></div>
                             </div>
                         </div>
                     </div>
@@ -273,7 +283,9 @@
                         <div class="tree-node">
                             <div class="tree-label">Devices</div>
                             <div class="tree-card">
-                                <div class="tree-row"><span>List:</span><strong id="trn-devices"></strong></div>
+                                <div class="tree-row"><span>List:</span><div class="tree-list" id="trn-devices"></div></div>
+                                <div class="tree-row"><span>Count:</span><strong id="trn-deviceCount"></strong></div>
+                                <div class="tree-row"><span>Types:</span><div class="tree-list" id="trn-deviceTypes"></div></div>
                             </div>
                         </div>
                     </div>
